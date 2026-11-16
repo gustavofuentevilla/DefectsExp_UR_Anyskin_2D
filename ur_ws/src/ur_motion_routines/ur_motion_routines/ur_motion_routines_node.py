@@ -84,8 +84,8 @@ class URMotionRoutinesNode(Node):
         self._recording = False
         self._record_buffer = []
         # output directory for CSV recordings and trajectory readings
-        self._record_output_dir = '/home/gustavo-fuentevilla/DefectsExp_UR/Tests2/N100/0Def/Test'
-        self._trajectory_dir = '/home/gustavo-fuentevilla/DefectsExp_UR/Tests2/N100/0Def/Test'
+        self._record_output_dir = '/home/gustavo-fuentevilla/WS/DefectsExp_UR/Tests_NonG/Test'
+        self._trajectory_dir = '/home/gustavo-fuentevilla/WS/DefectsExp_UR/Tests_NonG/Test'
         self.desiredZ = None
         
 
@@ -396,7 +396,7 @@ class URMotionRoutinesNode(Node):
         B = -0.04078
         C = 18.86
         D = 0.393
-        self.desiredZ = -(A*pose.position.x + B*pose.position.y + D)/C + 0.002
+        self.desiredZ = -(A*pose.position.x + B*pose.position.y + D)/C + 0.014
         
             
     def rest_to_rest_trajectory(self, P_i, P_f, t_i, mvr_time, t, n):
@@ -549,9 +549,12 @@ class URMotionRoutinesNode(Node):
         Mueve el robot suavemente a una posición inicial cartesiana usando interpolación rest-to-rest.
         """
         # Esperar a tener una lectura válida de /synced_data
+        # NOTE: main() already runs rclpy.spin(node) in a background thread,
+        # so callbacks are processed concurrently. Do NOT call rclpy.spin_once()
+        # here (raises "Executor is already spinning"). Just poll with sleep.
         while rclpy.ok() and self.last_pose is None:
-            self.get_logger().info('Esperando datos de /synced_data para obtener la pose inicial...')
-            rclpy.spin_once(self, timeout_sec=0.1)
+            self.get_logger().info('Esperando datos de /synced_data para obtener la pose inicial...', throttle_duration_sec=2.0)
+            time.sleep(0.1)
         # Pose actual del robot
         P_i = self.last_pose  # [x, y, z, qx, qy, qz, qw]
         # Pose inicial deseada (leida desde la primera trayectoria)
@@ -603,9 +606,10 @@ class URMotionRoutinesNode(Node):
         Mueve el robot suavemente a la posición de contacto usando interpolación rest-to-rest.
         """
         # Esperar a tener una lectura válida de /ee_pose_fast
+        # Background spin thread already processes callbacks; just poll.
         while rclpy.ok() and self.last_pose is None:
-            self.get_logger().info('Esperando datos de /ee_pose_fast para obtener la pose de contacto...')
-            rclpy.spin_once(self, timeout_sec=0.1)
+            self.get_logger().info('Esperando datos de /ee_pose_fast para obtener la pose de contacto...', throttle_duration_sec=2.0)
+            time.sleep(0.1)
         # Pose actual del robot
         current_pose = self.last_pose  # [x, y, z, qx, qy, qz, qw]
         # Imprimir current_pose
@@ -635,8 +639,7 @@ class URMotionRoutinesNode(Node):
         next_time = time.time() + period
         hold_time = 5.0
         while rclpy.ok():
-            # process incoming messages so subscriber callbacks update last_pose
-            rclpy.spin_once(self, timeout_sec=0.0)
+            # No spin_once here: background rclpy.spin() thread updates last_pose.
             now = self.get_clock().now().seconds_nanoseconds()
             t_now = now[0] + now[1] * 1e-9
             if t_now > t_f + hold_time:
@@ -668,9 +671,10 @@ class URMotionRoutinesNode(Node):
         Mueve el robot suavemente a la posición elevada usando interpolación rest-to-rest.
         """
         # Esperar a tener una lectura válida de /synced_data
+        # Background spin thread already processes callbacks; just poll.
         while rclpy.ok() and self.last_pose is None:
-            self.get_logger().info('Esperando datos de /synced_data para obtener la pose de contacto...')
-            rclpy.spin_once(self, timeout_sec=0.1)
+            self.get_logger().info('Esperando datos de /synced_data para obtener la pose de contacto...', throttle_duration_sec=2.0)
+            time.sleep(0.1)
         # Pose actual del robot
         current_pose = self.last_pose  # [x, y, z, qx, qy, qz, qw]
         # Para la interpolación solo usamos las componentes de posición
@@ -690,8 +694,7 @@ class URMotionRoutinesNode(Node):
         next_time = time.time() + period
         hold_time = 5.0
         while rclpy.ok():
-            # process incoming messages so subscriber callbacks update last_synced_pose
-            rclpy.spin_once(self, timeout_sec=0.0)
+            # No spin_once here: background rclpy.spin() thread updates last_synced_pose.
             now = self.get_clock().now().seconds_nanoseconds()
             t_now = now[0] + now[1] * 1e-9
             if t_now > t_f + hold_time:
@@ -834,10 +837,18 @@ class URMotionRoutinesNode(Node):
             return False, 'wait_error'
 
         # call service and wait for response
+        # NOTE: do NOT use rclpy.spin_until_future_complete() here: main() already
+        # runs rclpy.spin(node) in a background thread, and nesting executors on
+        # the same node raises "Executor is already spinning". The background
+        # spin drives the service response; we just poll fut.done().
         try:
             req = Trigger.Request()
             fut = client.call_async(req)
-            rclpy.spin_until_future_complete(self, fut, timeout_sec=timeout_response)
+            t0 = time.time()
+            while not fut.done() and rclpy.ok():
+                if time.time() - t0 > timeout_response:
+                    break
+                time.sleep(0.02)
             if fut.done():
                 resp = fut.result()
                 msg = getattr(resp, 'message', '')

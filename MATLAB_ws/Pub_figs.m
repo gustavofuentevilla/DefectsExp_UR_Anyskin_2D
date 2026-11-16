@@ -57,11 +57,22 @@ for i = 1:n_iter
             stdev_tmp = zeros(size(Sigma_tmp));
             Sigma_ast_tmp = zeros(size(Sigma_tmp));
             Elipse_tmp = zeros(height(tmp_vec), 2, size(Sigma_tmp, 3));
+            % No uncertainty Sigma
+            Sigma_NoUnc_tmp = ReadjustSigma(Sigma_tmp, -r_s, false);
+            stdevNoUnc_tmp = zeros(size(Sigma_NoUnc_tmp));
+            SigmaNoUnc_ast_tmp = zeros(size(Sigma_NoUnc_tmp));
+            ElipseNoUnc_tmp = zeros(height(tmp_vec), 2, size(Sigma_NoUnc_tmp, 3));
             for j = 1:size(Sigma_tmp, 3)
                 stdev_tmp(:,:,j) = sqrtm(Sigma_tmp(:,:,j));
                 Sigma_ast_tmp(:,:,j) = 3*stdev_tmp(:,:,j);
                 Elipse_tmp(:,:,j) = [cos(tmp_vec), sin(tmp_vec)]* ...
                                         real(Sigma_ast_tmp(:,:,j)) +...
+                                        repmat(Mu_tmp(j,:), nbDrawingSeg, 1);
+                % No uncertainty Sigma
+                stdevNoUnc_tmp(:,:,j) = sqrtm(Sigma_NoUnc_tmp(:,:,j));
+                SigmaNoUnc_ast_tmp(:,:,j) = 3*stdevNoUnc_tmp(:,:,j);
+                ElipseNoUnc_tmp(:,:,j) = [cos(tmp_vec), sin(tmp_vec)]* ...
+                                        real(SigmaNoUnc_ast_tmp(:,:,j)) +...
                                         repmat(Mu_tmp(j,:), nbDrawingSeg, 1);
             end
             for j = 1:size(Sigma_tmp, 3)
@@ -76,6 +87,10 @@ for i = 1:n_iter
                                     FoundDef_color, 'LineWidth', 3,...
                                     'EdgeColor', FoundDef_color,...
                                     "FaceAlpha",0.2);
+                % Plot no uncertain Ellipses
+                plot(ElipseNoUnc_tmp(:,1,j), ElipseNoUnc_tmp(:,2,j),...
+                                    "-.", "LineWidth", 3,...
+                                    "Color", FoundDef_color);
             end
         end
     end
@@ -130,7 +145,7 @@ if ~Estim_sol{end}.flag_done
     plot(Mu_not_found(:,1), Mu_not_found(:,2), '+', ...
         'LineWidth', 3, 'color', NotFoundDef_color);
 end
-hold off
+
 
 %Grafica los defectos encontrados (si lo hay)
 if n_def_found >= 1
@@ -138,6 +153,10 @@ if n_def_found >= 1
         F_def_ax(j) = patch(Elipse_Phi_hat(:,1,j), Elipse_Phi_hat(:,2,j), ...
             FoundDef_color,...
             'LineWidth', 3, 'EdgeColor', FoundDef_color, "FaceAlpha",0.2);
+        % No uncertainty ellipses
+        plot(Elipse_Phi_hat_NoUnc(:,1,j), Elipse_Phi_hat_NoUnc(:,2,j),...
+                                    "-.", "LineWidth", 3,...
+                                    "Color", FoundDef_color);
     end
 end
 
@@ -150,6 +169,8 @@ if ~Estim_sol{end}.flag_done
         end
         notfoundplot = 1;
 end
+
+hold off
 
 % Asignar leyendas
 % if ~Estim_sol{end}.flag_done
@@ -300,7 +321,7 @@ Postprocessing
 
 it = 4;
 
-folderPathBag = fullfile("/home", "gustavo-fuentevilla",...
+folderPathBag = fullfile("/home", "gustavo-fuentevilla","WS",...
                     "DefectsExp_UR", "Tests2", "N150", "2Def", "Test6",...
                     "synced_data_" + it + ".csv");
 full_data = csvReading(folderPathBag);

@@ -3,7 +3,7 @@ clear
 clc
 
 %% Load data
-load("Results2/N150/2Def/output_2.mat")
+load("Results/N150/2Def/output_2.mat")
 
 %% Preliminary computations %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
