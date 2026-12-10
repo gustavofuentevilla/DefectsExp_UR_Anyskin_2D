@@ -663,6 +663,7 @@ fig32h = figure(32);
 pcolor(x_1_grid, x_2_grid,...
         reshape(Phi_hat_x(:,1), length(x_2), length(x_1)),...
         "EdgeColor","none","FaceColor","interp")
+title("Coverage")
 xlabel('$x_1$ [m]')
 ylabel('$x_2$ [m]')
 axis equal

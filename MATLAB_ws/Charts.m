@@ -5,7 +5,7 @@ clearvars -except UR_N200_v2
 clc
 
 % Load data
-load("Results_new/N200/3Def/output_1.mat")
+load("Results/N200/1Def/output_2.mat")
 
 %% Real data extraction
 
@@ -645,6 +645,7 @@ fig32h = figure(32);
 pcolor(x_1_grid, x_2_grid,...
         reshape(Phi_hat_x(:,1), length(x_2), length(x_1)),...
         "EdgeColor","none","FaceColor","interp")
+title("Coverage")
 xlabel('$x_1$ [m]')
 ylabel('$x_2$ [m]')
 axis equal
